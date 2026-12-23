@@ -1,0 +1,4 @@
+I know, providing empty 20MB disk files might seem strange, but 
+here's why: 
+
+Because the "setup" command in the system requires at least 10 MB of free, raw image (or vdi) disk space to successfully complete the installation. Therefore, to save you the trouble, I'm providing compatible, ready-to-install empty image and vdi files here. 	
