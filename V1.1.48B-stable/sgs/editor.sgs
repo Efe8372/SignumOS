@@ -1,0 +1,40 @@
+app("EDITOR");
+
+chr NOTE_DAT[11];
+chr NOTE_CMD[5];
+chr NOTE_TXT[5000];
+chr NOTE_FNM[20];
+
+nts_Main();
+
+U0 nts_Main() {
+                        flush NOTE_CMD;
+                        flush NOTE_DAT;
+                        flush NOTE_TXT;
+                        flush NOTE_FNM;
+                        msgv("Welcome to EDITOR!\n");
+                        msgv("x for Exit, a for New File\n");
+                        PUTS NOTE_CMD, readv("> ");
+                        PUTS NOTE_CMD[vlen(NOTE_CMD)], "\00";
+                        if (vcmp(NOTE_CMD, "x") == 0) {
+                                goto st 00;
+                        }
+                        elsif (vcmp(NOTE_CMD, "a") == 0) {
+                                	PUTS NOTE_FNM, readv("Filename(ABC.TXT): ");
+                                	PUTS NOTE_FNM[vlen(NOTE_FNM)], "\00";
+                                        PUTS NOTE_DAT, readv("Date: ");
+                                        if (NOTE_DAT[vlen(NOTE_DAT)] == "\n") {
+                                                PUTS NOTE_DAT[vlen(NOTE_DAT)], "\00";
+                                        }
+                                        PUTS NOTE_TXT, readv("Not yazin:> ");
+                                        open(@nt_fl, #s NOTE_FNM, w);
+                                        fmsg(@nt_fl, #s NOTE_DAT);
+					fmsg(@nt_fl, "\n");
+                                        fmsg(@nt_fl, #s NOTE_TXT);
+                                        close(@nt_fl);
+                                        msgv("Basarili.\n");
+                                        sleep(3000);
+					goto st 00;
+                                }
+}
+
