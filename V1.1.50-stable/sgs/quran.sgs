@@ -1,0 +1,35 @@
+app("QURAN", EMRLD, RIGHT);
+
+U8 sure;
+chr flname[12];
+chr sure_numstr[10];
+chr flend[5];
+U8 quran_w;
+
+U0 QuranShow() {
+	PUTS sure, rand(114);
+	PUTS sure_numstr, type_str(#i, sure);
+	PUTS flend, ".TXT";
+	PUTS flname, add_str(sure_numstr, flend, right);
+	open(@sure_F, flname, r, 2);
+	clear();
+	PrntScr_NumOne(@sure_F, rand());
+}
+
+U0 QuranMain() {
+	while (1 == 1) {
+		QuranShow();
+		flush quran_w;
+		until (quran_w == 30) {
+			at(41, 58);
+			msgv("Will Refresh In: ", #i 30 - quran_w, "  ");
+			sleep(1000);
+			ADD quran_w, 1;
+			if (key_hit()) {
+				goto st 00;
+			}
+		}
+	}
+}
+
+QuranMain();

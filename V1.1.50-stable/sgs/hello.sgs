@@ -1,0 +1,5 @@
+app("HELLO - TEST SGS");
+
+fill(RED);
+
+key_wait();

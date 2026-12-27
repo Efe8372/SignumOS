@@ -1,0 +1,35 @@
+#pragma once
+/*
+ * SignumOS renk paleti isimleri (VGA DAC indeksleri, 8bpp).
+ *   0-15 : eski 16 renk
+ *   16-24: sonradan eklenen 9 renk
+ * Degerler 6 bitlik (0-63) RGB'dir; kernel_main.c set_palette() ile yazilir.
+ * sgsc.py'deki COLORS tablosu ile ayni indeksleri kullanmalidir.
+ */
+#define TKOS_COLOR_BLACK    0
+#define TKOS_COLOR_NAVY     1
+#define TKOS_COLOR_DGREEN   2
+#define TKOS_COLOR_DCYAN    3
+#define TKOS_COLOR_DRED     4
+#define TKOS_COLOR_PURPLE   5
+#define TKOS_COLOR_BROWN    6
+#define TKOS_COLOR_LGRAY    7
+#define TKOS_COLOR_DGRAY    8
+#define TKOS_COLOR_BLUE     9
+#define TKOS_COLOR_GREEN    10
+#define TKOS_COLOR_CYAN     11
+#define TKOS_COLOR_RED      12
+#define TKOS_COLOR_MAGENTA  13
+#define TKOS_COLOR_YELLOW   14
+#define TKOS_COLOR_WHITE    15
+#define TKOS_COLOR_PINK     16
+#define TKOS_COLOR_AMBER    17
+#define TKOS_COLOR_ORANGE   18
+#define TKOS_COLOR_MINT     19
+#define TKOS_COLOR_OLIVE    20
+#define TKOS_COLOR_COPPER   21
+#define TKOS_COLOR_STBLUE   22
+#define TKOS_COLOR_LILAC    23
+#define TKOS_COLOR_EMRLD    24
+
+#define TKOS_PALETTE_COLORS 25

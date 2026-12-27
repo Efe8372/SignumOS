@@ -1,0 +1,61 @@
+app("TEST-001", AMBER);
+
+Button(100, 45, 40, 40, MINT, "MEL", Button_MEL);
+Button(180, 45, 40, 40, OLIVE, "EXIT", Button_EXIT);
+Button(260, 45, 40, 40, COPPER, "CALC", Button_CALC);
+
+
+U16 mx;
+U16 my;
+U8 ml;
+U8 KEY;
+
+
+Sound mel_test[] {
+	{D5, 1000},
+	{A5, 1000},
+	end
+};
+
+until (KEY == "\27") {
+    PUTS mx, mouse_x();
+    PUTS my, mouse_y();
+    PUTS ml, mouse_left();
+    if (ml == 1) {
+        if (mx < 140) {
+            if (mx > 100) {
+		if (my < 85) {
+		    if (my > 45) {
+			Sounds(mel_test);
+		    }
+		}
+	    }
+	}
+	elsif (mx < 220) {
+		if (mx > 180) {
+		    if (my < 85) {
+		        if (my > 45) {
+			    goto st 00;
+			}
+		    }
+		}
+	}
+	elsif (mx < 300) {
+		if (mx > 260) {
+		    if (my < 85) {
+		        if (my > 45) {
+			    SysCmd("exec2 CALC.TKX");
+			}
+	            }
+		}
+	}
+			    
+    }
+    PUTS KEY, key_get();
+}
+
+
+
+
+
+

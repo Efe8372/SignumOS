@@ -1,0 +1,28 @@
+app("TEST-001", AMBER);
+
+Button(100, 45, 40, 40, MINT, "TEST", Button_TEST);
+
+U8 mx;
+U8 my;
+U8 ml;
+U8 KEY;
+
+PUTS mx, mouse_x();
+PUTS my, mouse_y();
+PUTS ml, mouse_left();
+
+until (KEY == "\27") {
+    if (ml == 1) {
+        if (mx < 140) {
+            if (mx > 100) {
+		if (my < 85) {
+		    if (my > 45) {
+			fill(RED);
+		    }
+		}
+	    }
+	}
+    }
+    PUTS KEY, key_get();
+}
+

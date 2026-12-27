@@ -1,0 +1,705 @@
+// EDITOR: ustte 59 satir metin, en altta komut satiri
+// Komutlar: edit DOSYA | save | exit
+app();
+
+addr BUF;           // metin bellegi
+addr P;
+U32 LEN;            // metin uzunlugu
+U32 CUR;            // imlecin metindeki yeri
+U32 TOP;            // ekrandaki ilk satirin basladigi yer
+U32 LEFT0;          // yatay kaydirma
+U32 WANT;           // yukari/asagi giderken korunan sutun
+U32 CMD_MODE;
+U32 CMD_N;
+U32 NAME_N;
+U32 DIRTY;          // kaydedilmemis degisiklik var mi
+U32 ASKED;          // "kaydedilmedi" uyarisi verildi mi
+U32 OLDB;           // farenin onceki durumu
+U32 SEL_A;          // secim: [SEL_A, SEL_B)
+U32 SEL_B;
+addr CLIP;
+U32 CLIP_N;
+chr ONE[3];
+U8 KEY;
+chr CMD[40];
+U32 HADNAME;
+chr NAME[20];
+chr ROW[81];
+
+// ---------- metin bellegi ----------
+U8 Get(U32 i_Get) {
+    addr a_Get;
+    U8 v_Get;
+    PUTS a_Get, BUF + i_Get;
+    PUTS v_Get, [a_Get];
+    return v_Get;
+}
+U0 Put(U32 i_Put, U8 v_Put) {
+    addr a_Put;
+    PUTS a_Put, BUF + i_Put;
+    PUTS [a_Put], v_Put;
+}
+U32 LineStart(U32 i_LineStart) {
+    U32 go_LineStart;
+    PUTS go_LineStart, 1;
+    while (go_LineStart == 1) {
+        if (i_LineStart == 0) { PUTS go_LineStart, 0; }
+        elsif (Get(i_LineStart - 1) == 10) { PUTS go_LineStart, 0; }
+        else { PUTS i_LineStart, i_LineStart - 1; }
+    }
+    return i_LineStart;
+}
+U32 LineEnd(U32 i_LineEnd) {
+    U32 go_LineEnd;
+    PUTS go_LineEnd, 1;
+    while (go_LineEnd == 1) {
+        if (i_LineEnd >= LEN) { PUTS go_LineEnd, 0; }
+        elsif (Get(i_LineEnd) == 10) { PUTS go_LineEnd, 0; }
+        else { i_LineEnd+++; }
+    }
+    return i_LineEnd;
+}
+// s satirinda n. sutun (satir kisaysa sonu)
+U32 AtCol(U32 s_AtCol, U32 n_AtCol) {
+    U32 e_AtCol;
+    PUTS e_AtCol, LineEnd(s_AtCol);
+    if (s_AtCol + n_AtCol < e_AtCol) { return s_AtCol + n_AtCol; }
+    return e_AtCol;
+}
+U32 Down(U32 s_Down) {       // bir alt satirin basi (yoksa ayni satir)
+    U32 e_Down;
+    PUTS e_Down, LineEnd(s_Down);
+    if (e_Down < LEN) { return e_Down + 1; }
+    return s_Down;
+}
+U32 Up(U32 s_Up) {         // bir ust satirin basi (yoksa ayni satir)
+    if (s_Up == 0) { return 0; }
+    return LineStart(s_Up - 1);
+}
+U32 RowPos(U32 r_RowPos) {     // ekranda r. satirin basi (metin bittiyse son satir)
+    U32 s_RowPos;
+    U32 k_RowPos;
+    PUTS s_RowPos, TOP;
+    PUTS k_RowPos, 0;
+    while (k_RowPos < r_RowPos) {
+        PUTS s_RowPos, Down(s_RowPos);
+        k_RowPos+++;
+    }
+    return s_RowPos;
+}
+U32 CurRow() {
+    U32 s_CurRow;
+    U32 t_CurRow;
+    U32 r_CurRow;
+    PUTS t_CurRow, LineStart(CUR);
+    PUTS s_CurRow, TOP;
+    PUTS r_CurRow, 0;
+    while (s_CurRow < t_CurRow) {
+        PUTS s_CurRow, Down(s_CurRow);
+        r_CurRow+++;
+    }
+    return r_CurRow;
+}
+
+// ---------- secim ----------
+U32 HasSel() {
+    if (SEL_B > SEL_A) { return 1; }
+    return 0;
+}
+U0 ClearSel() {
+    PUTS SEL_A, 0;
+    PUTS SEL_B, 0;
+}
+U32 SelVisible() {
+    U32 r_SelVisible;
+    U32 s_SelVisible;
+    U32 e_SelVisible;
+    U32 lo_SelVisible;
+    U32 hi_SelVisible;
+    U32 real_SelVisible;
+    U32 found_SelVisible;
+    PUTS s_SelVisible, TOP;
+    PUTS r_SelVisible, 0;
+    PUTS real_SelVisible, 1;
+    PUTS found_SelVisible, 0;
+    while (r_SelVisible < 59) {
+        if (real_SelVisible == 1) {
+            PUTS e_SelVisible, LineEnd(s_SelVisible);
+            PUTS lo_SelVisible, s_SelVisible + LEFT0;
+            PUTS hi_SelVisible, lo_SelVisible + 79;
+            if (hi_SelVisible > e_SelVisible + 1) { PUTS hi_SelVisible, e_SelVisible + 1; }
+            if (hi_SelVisible > SEL_B) { PUTS hi_SelVisible, SEL_B; }
+            if (lo_SelVisible < SEL_A) { PUTS lo_SelVisible, SEL_A; }
+            if (lo_SelVisible < hi_SelVisible) { PUTS found_SelVisible, 1; }
+            if (e_SelVisible < LEN) { PUTS s_SelVisible, e_SelVisible + 1; }
+            else { PUTS real_SelVisible, 0; }
+        }
+        r_SelVisible+++;
+    }
+    return found_SelVisible;
+}
+U0 MarkRow(U32 r_MarkRow, U32 s_MarkRow, U32 e_MarkRow) {
+    U32 k_MarkRow;
+    U32 q_MarkRow;
+    U8 v_MarkRow;
+    PUTS k_MarkRow, 0;
+    PUTS q_MarkRow, s_MarkRow + LEFT0;
+    color(BLACK, AMBER);
+    while (k_MarkRow < 79) {
+        if (q_MarkRow < e_MarkRow) { if (q_MarkRow >= SEL_A) { if (q_MarkRow < SEL_B) {
+            PUTS v_MarkRow, Get(q_MarkRow);
+            if (v_MarkRow < 32) { PUTS v_MarkRow, 32; }
+            PUTS ONE[1], v_MarkRow;
+            PUTS ONE[2], 0;
+            at(k_MarkRow, r_MarkRow);
+            msgv(ONE);
+        } } }
+        k_MarkRow+++;
+        q_MarkRow+++;
+    }
+    color(BLACK, WHITE);
+}
+
+// ---------- ekran ----------
+U0 DrawRow(U32 r_DrawRow, U32 s_DrawRow, U32 real_DrawRow) {
+    U32 k_DrawRow;
+    U32 e_DrawRow;
+    U32 q_DrawRow;
+    U8 v_DrawRow;
+    PUTS e_DrawRow, 0;
+    PUTS q_DrawRow, 0;
+    if (real_DrawRow == 1) {
+        PUTS e_DrawRow, LineEnd(s_DrawRow);
+        PUTS q_DrawRow, s_DrawRow + LEFT0;
+    }
+    PUTS k_DrawRow, 0;
+    while (k_DrawRow < 79) {
+        PUTS v_DrawRow, 32;
+        if (q_DrawRow < e_DrawRow) { PUTS v_DrawRow, Get(q_DrawRow); }
+        if (v_DrawRow < 32) { PUTS v_DrawRow, 32; }
+        PUTS ROW[k_DrawRow + 1], v_DrawRow;
+        k_DrawRow+++;
+        q_DrawRow+++;
+    }
+    PUTS ROW[80], 0;
+    color(BLACK, WHITE);
+    at(0, r_DrawRow);
+    msgv(ROW);
+    if (HasSel() == 1) {
+        if (real_DrawRow == 1) { MarkRow(r_DrawRow, s_DrawRow, e_DrawRow); }
+    }
+}
+U0 DrawAll() {
+    U32 r_DrawAll;
+    U32 s_DrawAll;
+    U32 real_DrawAll;
+    PUTS s_DrawAll, TOP;
+    PUTS real_DrawAll, 1;
+    PUTS r_DrawAll, 0;
+    while (r_DrawAll < 59) {
+        DrawRow(r_DrawAll, s_DrawAll, real_DrawAll);
+        if (real_DrawAll == 1) {
+            if (LineEnd(s_DrawAll) < LEN) { PUTS s_DrawAll, LineEnd(s_DrawAll) + 1; }
+            else { PUTS real_DrawAll, 0; }
+        }
+        r_DrawAll+++;
+    }
+}
+U0 PlaceCursor() {
+    U32 c_PlaceCursor;
+    U32 r_PlaceCursor;
+    PUTS c_PlaceCursor, CUR - LineStart(CUR) - LEFT0;
+    PUTS r_PlaceCursor, CurRow();
+    color(BLACK, WHITE);
+    at(c_PlaceCursor, r_PlaceCursor);
+}
+// imleci ekranda tut; kaydirma olduysa 1 doner
+U32 Follow() {
+    U32 moved_Follow;
+    U32 c_Follow;
+    U32 t_Follow;
+    PUTS moved_Follow, 0;
+    PUTS t_Follow, LineStart(CUR);
+    if (t_Follow < TOP) {
+        PUTS TOP, t_Follow;
+        PUTS moved_Follow, 1;
+    }
+    while (CurRow() > 58) {
+        PUTS TOP, Down(TOP);
+        PUTS moved_Follow, 1;
+    }
+    PUTS c_Follow, CUR - t_Follow;
+    if (c_Follow < LEFT0) {
+        PUTS LEFT0, c_Follow;
+        PUTS moved_Follow, 1;
+    }
+    if (c_Follow > LEFT0 + 78) {
+        PUTS LEFT0, c_Follow - 78;
+        PUTS moved_Follow, 1;
+    }
+    return moved_Follow;
+}
+U0 Prompt() {
+    rect(0, 472, 640, 8, NAVY);
+    color(WHITE, NAVY);
+    at(0, 59);
+    msgv("CmdLine: ");
+    PUTS CMD_N, 0;
+    PUTS CMD[1], 0;
+}
+// komut sonucu: ayni satirin sagina yazilir, imlec geri gelir
+U0 Note(U32 code_Note) {
+    color(YELLOW, NAVY);
+    at(45, 59);
+    if (code_Note == 1) { msgv("Kaydedildi"); }
+    elsif (code_Note == 2) { msgv("KAYIT BASARISIZ!"); }
+    elsif (code_Note == 3) { msgv("Once: edit DOSYA"); }
+    elsif (code_Note == 4) { msgv("Dosya cok buyuk (16K)"); }
+    elsif (code_Note == 5) { msgv("Kaydedilmedi! Tekrar gir"); }
+    elsif (code_Note == 6) { msgv("Bilinmeyen komut"); }
+    color(WHITE, NAVY);
+    at(9, 59);
+}
+
+// ---------- duzenleme ----------
+U0 Insert(U8 v_Insert) {
+    U32 i_Insert;
+    if (LEN < 16383) {
+        PUTS i_Insert, LEN;
+        while (i_Insert > CUR) {
+            Put(i_Insert, Get(i_Insert - 1));
+            PUTS i_Insert, i_Insert - 1;
+        }
+        Put(CUR, v_Insert);
+        LEN+++;
+        CUR+++;
+        PUTS DIRTY, 1;
+        PUTS ASKED, 0;
+    }
+}
+U0 Erase() {            // imlecin solundaki karakteri sil
+    U32 i_Erase;
+    if (CUR > 0) {
+        PUTS CUR, CUR - 1;
+        PUTS i_Erase, CUR;
+        while (i_Erase + 1 < LEN) {
+            Put(i_Erase, Get(i_Erase + 1));
+            i_Erase+++;
+        }
+        PUTS LEN, LEN - 1;
+        if (TOP > LEN) { PUTS TOP, LEN; }
+        PUTS TOP, LineStart(TOP);
+        PUTS DIRTY, 1;
+        PUTS ASKED, 0;
+    }
+}
+U0 CopySel() {
+    U32 i_CopySel;
+    U32 n_CopySel;
+    addr a_CopySel;
+    U8 v_CopySel;
+    PUTS i_CopySel, SEL_A;
+    PUTS n_CopySel, 0;
+    while (i_CopySel < SEL_B) {
+        PUTS a_CopySel, CLIP + n_CopySel;
+        PUTS v_CopySel, Get(i_CopySel);
+        PUTS [a_CopySel], v_CopySel;
+        n_CopySel+++;
+        i_CopySel+++;
+    }
+    PUTS CLIP_N, n_CopySel;
+}
+U0 Paste() {
+    U32 i_Paste;
+    addr a_Paste;
+    U8 v_Paste;
+    ClearSel();
+    if (LEN + CLIP_N < 16384) {
+        PUTS i_Paste, LEN;
+        while (i_Paste > CUR) {
+            PUTS i_Paste, i_Paste - 1;
+            Put(i_Paste + CLIP_N, Get(i_Paste));
+        }
+        PUTS i_Paste, 0;
+        while (i_Paste < CLIP_N) {
+            PUTS a_Paste, CLIP + i_Paste;
+            PUTS v_Paste, [a_Paste];
+            Put(CUR + i_Paste, v_Paste);
+            i_Paste+++;
+        }
+        PUTS LEN, LEN + CLIP_N;
+        PUTS CUR, CUR + CLIP_N;
+        PUTS DIRTY, 1;
+        PUTS ASKED, 0;
+    }
+    else { Note(4); }
+}
+U0 Vertical(U32 n_Vertical, U32 down_Vertical) {
+    U32 s_Vertical;
+    U32 k_Vertical;
+    PUTS s_Vertical, LineStart(CUR);
+    PUTS k_Vertical, 0;
+    while (k_Vertical < n_Vertical) {
+        if (down_Vertical == 1) { PUTS s_Vertical, Down(s_Vertical); }
+        else { PUTS s_Vertical, Up(s_Vertical); }
+        k_Vertical+++;
+    }
+    PUTS CUR, AtCol(s_Vertical, WANT);
+}
+U32 Printable(U8 v_Printable) {
+    if (v_Printable < 32) { return 0; }
+    if (v_Printable == 127) { return 0; }
+    if (v_Printable >= 176) { if (v_Printable <= 184) { return 0; } }
+    return 1;
+}
+U0 EditKey(U8 v_EditKey) {
+    U32 full_EditKey;
+    U32 keep_EditKey;
+    U32 r_EditKey;
+    U32 edit_EditKey;
+    U32 wipe_EditKey;
+    PUTS full_EditKey, 0;
+    PUTS keep_EditKey, 0;
+    PUTS wipe_EditKey, 0;
+    PUTS edit_EditKey, Printable(v_EditKey);
+    if (v_EditKey >= 8) { if (v_EditKey <= 10) { PUTS edit_EditKey, 1; } }
+    if (edit_EditKey == 1) {
+        if (HasSel() == 1) {
+            ClearSel();
+            PUTS wipe_EditKey, 1;
+        }
+    }
+    if (v_EditKey == 176) { Vertical(1, 0); PUTS keep_EditKey, 1; }
+    elsif (v_EditKey == 177) { Vertical(1, 1); PUTS keep_EditKey, 1; }
+    elsif (v_EditKey == 178) { Vertical(58, 0); PUTS keep_EditKey, 1; }
+    elsif (v_EditKey == 179) { Vertical(58, 1); PUTS keep_EditKey, 1; }
+    elsif (v_EditKey == 180) { PUTS CUR, LineStart(CUR); }
+    elsif (v_EditKey == 181) { PUTS CUR, LineEnd(CUR); }
+    elsif (v_EditKey == 182) { if (CUR > 0) { PUTS CUR, CUR - 1; } }
+    elsif (v_EditKey == 183) { if (CUR < LEN) { CUR+++; } }
+    elsif (v_EditKey == 184) {
+        if (CUR < LEN) {
+            PUTS full_EditKey, 2;
+            if (HasSel() == 0) { PUTS SEL_A, CUR; }
+            elsif (SEL_B != CUR) {
+                PUTS SEL_A, CUR;
+                PUTS full_EditKey, 1;
+            }
+            CUR+++;
+            PUTS SEL_B, CUR;
+        }
+    }
+    elsif (v_EditKey == 3) {
+        if (HasSel() == 1) {
+            CopySel();
+            ClearSel();
+            PUTS full_EditKey, 1;
+        }
+    }
+    elsif (v_EditKey == 16) {
+        if (CLIP_N > 0) {
+            Paste();
+            PUTS full_EditKey, 1;
+        }
+    }
+    elsif (v_EditKey == 8) {
+        if (CUR > 0) {
+            if (Get(CUR - 1) == 10) { PUTS full_EditKey, 1; }
+            Erase();
+            if (full_EditKey == 0) { PUTS full_EditKey, 2; }
+        }
+    }
+    elsif (v_EditKey == 10) { Insert(10); PUTS full_EditKey, 1; }
+    elsif (v_EditKey == 9) {
+        Insert(32); Insert(32); Insert(32); Insert(32);
+        PUTS full_EditKey, 2;
+    }
+    elsif (Printable(v_EditKey) == 1) {
+        Insert(v_EditKey);
+        PUTS full_EditKey, 2;
+    }
+    if (Follow() == 1) { PUTS full_EditKey, 1; }
+    if (wipe_EditKey == 1) { PUTS full_EditKey, 1; }
+    if (HasSel() == 1) {
+        if (SelVisible() == 0) { ClearSel(); }
+    }
+    if (full_EditKey == 1) { DrawAll(); }
+    elsif (full_EditKey == 2) {             // yalniz bulunulan satiri ciz
+        PUTS r_EditKey, CurRow();
+        DrawRow(r_EditKey, LineStart(CUR), 1);
+    }
+    if (keep_EditKey == 0) { PUTS WANT, CUR - LineStart(CUR); }
+    PlaceCursor();
+}
+
+// ---------- dosya ----------
+U0 Load() {
+    chr c_Load[1];
+    U32 go_Load;
+    U32 n_Load;
+    U8 v_Load;
+    PUTS n_Load, 0;
+    ClearSel();
+    open(@f, NAME, r);
+    if (there(@f)) {
+        PUTS go_Load, 1;
+        while (go_Load == 1) {
+            PUTS c_Load, readv(@f);
+            PUTS v_Load, c_Load[1];
+            if (v_Load == 0) { PUTS go_Load, 0; }
+            elsif (n_Load >= 16383) { PUTS go_Load, 2; }
+            else {
+                Put(n_Load, v_Load);
+                n_Load+++;
+            }
+        }
+        close(@f);
+        if (go_Load == 2) {                  // sigmadi: bos ekran, adsiz
+            PUTS n_Load, 0;
+            PUTS NAME_N, 0;
+            PUTS NAME[1], 0;
+            Note(4);
+        }
+        PUTS LEN, n_Load;
+        PUTS DIRTY, 0;
+    }
+    else {
+        close(@f);
+        // yeni dosya: adsiz yazilan metin varsa silinmez
+        PUTS go_Load, 0;
+        if (HADNAME == 1) { PUTS go_Load, 1; }
+        if (DIRTY == 0) { PUTS go_Load, 1; }
+        if (go_Load == 1) {
+            PUTS LEN, 0;
+            PUTS DIRTY, 0;
+        }
+    }
+    PUTS CUR, 0;
+    PUTS TOP, 0;
+    PUTS LEFT0, 0;
+    PUTS WANT, 0;
+    DrawAll();
+}
+U0 Save() {
+    U32 i_Save;
+    U32 n_Save;
+    U32 go_Save;
+    chr c_Save[1];
+    if (NAME_N == 0) { Note(3); }
+    else {
+        open(@f, NAME, a);
+        PUTS i_Save, 0;
+        while (i_Save < LEN) {
+            PUTS c_Save[1], Get(i_Save);
+            fmsg(@f, c_Save);
+            i_Save+++;
+        }
+        close(@f);
+        // diske gercekten yazildi mi: geri oku ve uzunlugu say
+        open(@f, NAME, r);
+        PUTS n_Save, 0;
+        if (there(@f)) {
+            PUTS go_Save, 1;
+            while (go_Save == 1) {
+                PUTS c_Save, readv(@f);
+                if (c_Save[1] == 0) { PUTS go_Save, 0; }
+                else { n_Save+++; }
+            }
+            if (n_Save == LEN) {
+                PUTS DIRTY, 0;
+                Note(1);
+            }
+            else { Note(2); }
+        }
+        else { Note(2); }
+        close(@f);
+    }
+}
+
+// ---------- komut satiri ----------
+U0 RunCmd() {
+    U32 i_RunCmd;
+    U32 n_RunCmd;
+    U32 go_RunCmd;
+    U32 had_RunCmd;
+    U32 warn_RunCmd;
+    PUTS n_RunCmd, CMD_N;
+    // "edit " ile mi basliyor (101 100 105 116 32)
+    PUTS go_RunCmd, 0;
+    if (n_RunCmd > 5) {
+        if (CMD[1] == 101) { if (CMD[2] == 100) { if (CMD[3] == 105) {
+            if (CMD[4] == 116) { if (CMD[5] == 32) { PUTS go_RunCmd, 1; } }
+        } } }
+    }
+    PUTS warn_RunCmd, 0;
+    if (ASKED == 0) { if (DIRTY == 1) { PUTS warn_RunCmd, 1; } }
+    if (go_RunCmd == 1) {
+        PUTS had_RunCmd, NAME_N;
+        if (had_RunCmd == 0) { PUTS warn_RunCmd, 0; }
+        if (warn_RunCmd == 1) {
+            Prompt();
+            PUTS ASKED, 1;
+            Note(5);
+        }
+        else {
+            PUTS had_RunCmd, NAME_N;
+            PUTS i_RunCmd, 5;
+            PUTS NAME_N, 0;
+            while (i_RunCmd < n_RunCmd) {
+                if (CMD[i_RunCmd + 1] != 32) {
+                    if (NAME_N < 15) {
+                        PUTS NAME[NAME_N + 1], CMD[i_RunCmd + 1];
+                        NAME_N+++;
+                    }
+                }
+                i_RunCmd+++;
+            }
+            PUTS NAME[NAME_N + 1], 0;
+            Prompt();
+            PUTS HADNAME, 0;
+            if (had_RunCmd > 0) { PUTS HADNAME, 1; }
+            PUTS ASKED, 0;
+            Load();
+            color(WHITE, NAVY);
+            at(9, 59);
+        }
+    }
+    elsif (vcmp(CMD, "save") == 0) {
+        Prompt();
+        Save();
+    }
+    elsif (vcmp(CMD, "exit") == 0) {
+        if (warn_RunCmd == 1) {
+            Prompt();
+            PUTS ASKED, 1;
+            Note(5);
+        }
+        else { goto st 00; }
+    }
+    else {
+        Prompt();
+        if (n_RunCmd > 0) { Note(6); }
+    }
+}
+// komut satirini bellekteki CMD'den yeniden ciz (ekran = gercek icerik)
+U0 DrawCmd() {
+    color(WHITE, NAVY);
+    at(9, 59);
+    msgv(CMD);
+    msgv(" ");
+    at(9 + CMD_N, 59);
+}
+U0 PasteCmd() {
+    U32 k_PasteCmd;
+    U32 go_PasteCmd;
+    addr a_PasteCmd;
+    U8 v_PasteCmd;
+    PUTS k_PasteCmd, 0;
+    PUTS go_PasteCmd, 1;
+    if (CMD_N == 0) { rect(72, 472, 568, 8, NAVY); }
+    while (go_PasteCmd == 1) {
+        if (k_PasteCmd >= CLIP_N) { PUTS go_PasteCmd, 0; }
+        elsif (CMD_N >= 34) { PUTS go_PasteCmd, 0; }
+        else {
+            PUTS a_PasteCmd, CLIP + k_PasteCmd;
+            PUTS v_PasteCmd, [a_PasteCmd];
+            if (v_PasteCmd == 10) { PUTS go_PasteCmd, 0; }
+            elsif (v_PasteCmd >= 32) {
+                if (v_PasteCmd < 127) {
+                    PUTS CMD[CMD_N + 1], v_PasteCmd;
+                    CMD_N+++;
+                    PUTS CMD[CMD_N + 1], 0;
+                }
+            }
+            k_PasteCmd+++;
+        }
+    }
+    DrawCmd();
+}
+U0 CmdKey(U8 v_CmdKey) {
+    if (v_CmdKey == 10) { RunCmd(); }
+    elsif (v_CmdKey == 16) {
+        if (CLIP_N > 0) { PasteCmd(); }
+    }
+    elsif (v_CmdKey == 8) {
+        if (CMD_N > 0) {
+            PUTS CMD_N, CMD_N - 1;
+            PUTS CMD[CMD_N + 1], 0;
+            DrawCmd();
+        }
+    }
+    elsif (v_CmdKey >= 32) {
+        if (v_CmdKey >= 127) { return; }
+        if (CMD_N >= 34) { return; }
+        if (CMD_N == 0) {           // eski sonuc yazisini temizle
+            rect(72, 472, 568, 8, NAVY);
+        }
+        PUTS CMD[CMD_N + 1], v_CmdKey;
+        CMD_N+++;
+        PUTS CMD[CMD_N + 1], 0;
+        DrawCmd();
+    }
+}
+
+// ---------- fare ----------
+U0 Click() {
+    U32 col_Click;
+    U32 r_Click;
+    U32 p_Click;
+    U32 out_Click;
+    if (mouse_y() >= 472) {
+        if (HasSel() == 1) {
+            ClearSel();
+            DrawAll();
+        }
+        PUTS CMD_MODE, 1;
+        Prompt();
+    }
+    elsif (CMD_MODE == 1) {         // metne don: imlec kaldigi yere
+        PUTS CMD_MODE, 0;
+        Prompt();
+        PlaceCursor();
+    }
+    else {
+        PUTS col_Click, mouse_x() / 8;
+        PUTS r_Click, mouse_y() / 8;
+        PUTS p_Click, AtCol(RowPos(r_Click), LEFT0 + col_Click);
+        PUTS out_Click, 0;
+        if (HasSel() == 1) {
+            if (p_Click < SEL_A) { PUTS out_Click, 1; }
+            if (p_Click >= SEL_B) { PUTS out_Click, 1; }
+        }
+        if (out_Click == 1) { ClearSel(); }
+        PUTS CUR, p_Click;
+        if (Follow() == 1) { PUTS out_Click, 1; }
+        if (HasSel() == 1) {
+            if (SelVisible() == 0) { ClearSel(); }
+        }
+        if (out_Click == 1) { DrawAll(); }
+        PUTS WANT, CUR - LineStart(CUR);
+        PlaceCursor();
+    }
+}
+
+PUTS BUF, mem_alloc(16384);
+if (BUF == 0) { goto st 00; }
+PUTS CLIP, mem_alloc(16384);
+if (CLIP == 0) { goto st 00; }
+color(BLACK, WHITE);
+clear();
+Prompt();
+PlaceCursor();
+
+while (1 == 1) {
+    if (key_hit()) {
+        PUTS KEY, key_wait();
+        if (CMD_MODE == 1) { CmdKey(KEY); }
+        else { EditKey(KEY); }
+    }
+    if (mouse_left()) {
+        if (OLDB == 0) { Click(); }
+        PUTS OLDB, 1;
+    }
+    else { PUTS OLDB, 0; }
+    sleep(5);
+}
